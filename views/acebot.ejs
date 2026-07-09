@@ -17,8 +17,60 @@
       <%- include('partials/topbar', { pageTitle: 'AceBot' }) %>
       <p class="page-subtitle">Your AI study assistant. Ask anything about your notes, homework or studies.</p>
 
-      <div class="acebot-layout">
-        <div class="acebot-main">
+      <div class="acebot-3col">
+        <!-- LEFT: Quick Tools + Sources + Chat History -->
+        <aside class="acebot-left">
+          <div class="card p-3">
+            <h6 class="mb-2">Quick Tools</h6>
+            <button type="button" class="ask-suggestion" data-fill-question="Summarise my notes"><i class="bi bi-journal-text"></i> Summarise Notes</button>
+            <button type="button" class="ask-suggestion" data-fill-question="Explain binary search tree with example"><i class="bi bi-question-circle"></i> Explain Topic</button>
+            <button type="button" class="ask-suggestion" data-fill-question="Generate a quiz on this topic"><i class="bi bi-patch-question"></i> Generate Quiz</button>
+            <button type="button" class="ask-suggestion" data-fill-question="Give me some study tips"><i class="bi bi-lightbulb"></i> Study Tips</button>
+          </div>
+
+          <div class="card p-3">
+            <div class="widget-header mb-2">
+              <h6 class="mb-0">Sources</h6>
+              <button type="button" class="btn btn-sm btn-outline-light" data-bs-toggle="modal" data-bs-target="#acebotUploadModal"><i class="bi bi-upload"></i></button>
+            </div>
+            <p class="text-muted small">Files checked here are used as study resources when you ask a question.</p>
+            <% if (!files.length) { %>
+              <p class="text-muted small mb-0">No files yet — upload one to get started.</p>
+            <% } %>
+            <div class="source-list">
+              <% files.forEach(f => { %>
+                <form method="POST" action="/files/<%= f.id %>/toggle-study" class="source-row">
+                  <input type="hidden" name="module" value="<%= selectedModule %>">
+                  <input type="hidden" name="lesson" value="<%= selectedLessonId || '' %>">
+                  <input type="hidden" name="redirectTo" value="/acebot">
+                  <input class="form-check-input source-checkbox" type="checkbox" name="usedForStudy" <%= f.usedForStudy ? 'checked' : '' %> onchange="this.form.requestSubmit()">
+                  <span class="source-name text-truncate"><%= f.original_name %></span>
+                  <% if (!f.readable) { %><span class="badge-module tiny" title="AceBot can't scan this file type yet">preview only</span><% } %>
+                </form>
+              <% }) %>
+            </div>
+          </div>
+
+          <div class="card p-3">
+            <div class="widget-header mb-2">
+              <h6 class="mb-0">Chat History</h6>
+              <a href="#" data-bs-toggle="modal" data-bs-target="#acebotHistoryModal">View all</a>
+            </div>
+            <% if (!history.length) { %><p class="text-muted small mb-0">No questions yet.</p><% } %>
+            <% history.forEach(h => { %>
+              <a href="?entry=<%= h.id %>&module=<%= encodeURIComponent(selectedModule) %>&lesson=<%= selectedLessonId || '' %>" class="upcoming-row text-decoration-none <%= latest && latest.id === h.id ? 'active' : '' %>">
+                <i class="bi bi-chat-left-text"></i>
+                <div class="flex-grow-1">
+                  <div class="fw-semibold small text-body text-truncate"><%= h.question %></div>
+                </div>
+                <span class="text-muted small text-nowrap"><%= new Date(h.created_at).toLocaleDateString() %></span>
+              </a>
+            <% }) %>
+          </div>
+        </aside>
+
+        <!-- MIDDLE: Chat -->
+        <div class="acebot-center">
           <% if (!latest) { %>
             <div class="card p-4 mb-3 acebot-hero">
               <div class="d-flex justify-content-between align-items-center">
@@ -29,68 +81,35 @@
                 <span class="acebot-avatar-lg"><i class="bi bi-robot"></i></span>
               </div>
             </div>
-
-            <div class="row g-3 mb-3">
-              <div class="col-md-3 col-6">
-                <button type="button" class="card p-3 acebot-quick w-100 h-100" data-fill-question="Summarise my notes">
-                  <i class="bi bi-journal-text"></i>
-                  <strong>Summarise Notes</strong>
-                  <span class="text-muted small">Get key points from your notes.</span>
-                </button>
-              </div>
-              <div class="col-md-3 col-6">
-                <button type="button" class="card p-3 acebot-quick w-100 h-100" data-fill-question="Explain binary search tree with example">
-                  <i class="bi bi-question-circle"></i>
-                  <strong>Explain Topic</strong>
-                  <span class="text-muted small">Get simple explanations for any topic.</span>
-                </button>
-              </div>
-              <div class="col-md-3 col-6">
-                <button type="button" class="card p-3 acebot-quick w-100 h-100" data-fill-question="Generate a quiz on this topic">
-                  <i class="bi bi-patch-question"></i>
-                  <strong>Generate Quiz</strong>
-                  <span class="text-muted small">Create quizzes to test your knowledge.</span>
-                </button>
-              </div>
-              <div class="col-md-3 col-6">
-                <button type="button" class="card p-3 acebot-quick w-100 h-100" data-fill-question="Give me some study tips">
-                  <i class="bi bi-lightbulb"></i>
-                  <strong>Study Tips</strong>
-                  <span class="text-muted small">Get personalised study tips and advice.</span>
-                </button>
-              </div>
-            </div>
           <% } else { %>
             <div class="card p-4 chat-thread mb-3">
               <div class="chat-bubble right">
                 <div class="chat-avatar user"><i class="bi bi-person-fill"></i></div>
-                <div class="chat-text">
-                  <% if (latest.file_name) { %><span class="badge-module tiny mb-1 d-inline-block"><i class="bi bi-paperclip"></i> <%= latest.file_name %></span><br><% } %>
-                  <%= latest.question %>
-                </div>
+                <div class="chat-text"><%= latest.question %></div>
               </div>
               <div class="chat-bubble left">
                 <div class="chat-avatar bot"><i class="bi bi-robot"></i></div>
-                <div class="chat-text"><%= latest.answer %></div>
+                <div class="chat-text">
+                  <% if (latest.source_names && latest.source_names.length) { %>
+                    <div class="mb-2 d-flex gap-1 flex-wrap">
+                      <% latest.source_names.forEach(name => { %><span class="badge-module tiny"><i class="bi bi-paperclip"></i> <%= name %></span><% }) %>
+                    </div>
+                  <% } %>
+                  <%= latest.answer %>
+                </div>
               </div>
             </div>
           <% } %>
 
-          <form method="POST" action="/acebot" class="card p-2 acebot-input-bar">
-            <div class="d-flex gap-2 mb-2">
-              <select class="form-select form-select-sm" name="fileId" id="acebotFileSelect">
-                <option value="">No file attached</option>
-                <% files.forEach(f => { %>
-                  <option value="<%= f.id %>"><%= f.original_name %><% if (f.subject) { %> (<%= f.subject %>)<% } %></option>
-                <% }) %>
-              </select>
-              <button type="button" class="btn btn-sm btn-outline-light text-nowrap" data-bs-toggle="modal" data-bs-target="#acebotUploadModal">
-                <i class="bi bi-upload"></i> Upload
+          <form method="POST" action="/acebot" class="card p-3 acebot-input-bar">
+            <input type="hidden" name="module" value="<%= selectedModule %>">
+            <input type="hidden" name="lessonId" value="<%= selectedLessonId || '' %>">
+            <textarea class="form-control form-control-lg acebot-textarea" id="acebotQuestion" name="question" placeholder="Ask anything about your studies..." rows="2" required></textarea>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+              <button type="button" class="btn btn-sm btn-outline-light" data-bs-toggle="modal" data-bs-target="#acebotUploadModal">
+                <i class="bi bi-paperclip"></i> Attach file
               </button>
-            </div>
-            <div class="d-flex gap-2">
-              <input class="form-control" id="acebotQuestion" name="question" placeholder="Ask anything..." required>
-              <button class="btn btn-primary" type="submit"><i class="bi bi-send"></i></button>
+              <button class="btn btn-primary px-4" type="submit"><i class="bi bi-send"></i> Send</button>
             </div>
           </form>
           <div class="d-flex gap-2 flex-wrap mt-2">
@@ -101,30 +120,34 @@
           </div>
         </div>
 
-        <aside class="acebot-rail">
+        <!-- RIGHT: Study Context -->
+        <aside class="acebot-right">
           <div class="card p-3">
-            <h6 class="mb-2">Try asking AceBot</h6>
-            <button type="button" class="ask-suggestion" data-fill-question="Summarise my Data Structures notes"><i class="bi bi-question-circle"></i> Summarise my Data Structures notes</button>
-            <button type="button" class="ask-suggestion" data-fill-question="Explain binary search tree with example"><i class="bi bi-question-circle"></i> Explain binary search tree with example</button>
-            <button type="button" class="ask-suggestion" data-fill-question="Create a 10-question quiz on SQL basics"><i class="bi bi-question-circle"></i> Create a 10-question quiz on SQL basics</button>
-            <button type="button" class="ask-suggestion" data-fill-question="What are the differences between stack and queue?"><i class="bi bi-question-circle"></i> What are the differences between stack and queue?</button>
-          </div>
-
-          <div class="card p-3">
-            <div class="widget-header mb-2">
-              <h6 class="mb-0">Chat History</h6>
-              <a href="#">View all</a>
-            </div>
-            <% if (!history.length) { %><p class="text-muted small mb-0">No questions yet.</p><% } %>
-            <% history.forEach(h => { %>
-              <a href="?" class="upcoming-row text-decoration-none">
-                <i class="bi bi-chat-left-text"></i>
-                <div class="flex-grow-1">
-                  <div class="fw-semibold small text-body text-truncate"><%= h.question %></div>
-                </div>
-                <span class="text-muted small text-nowrap"><%= new Date(h.created_at).toLocaleDateString() %></span>
-              </a>
-            <% }) %>
+            <h6 class="mb-2">Study Context</h6>
+            <p class="text-muted small">Narrow AceBot's sources down to one module and lesson.</p>
+            <form method="GET" action="/acebot" id="studyContextForm">
+              <div class="mb-3">
+                <label class="form-label small">Module</label>
+                <select class="form-select" name="module" onchange="this.form.submit()">
+                  <option value="">All modules</option>
+                  <% modules.forEach(m => { %>
+                    <option value="<%= m %>" <%= selectedModule === m ? 'selected' : '' %>><%= m %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small">Lesson (Note)</label>
+                <select class="form-select" name="lesson" onchange="this.form.submit()">
+                  <option value="">No specific lesson</option>
+                  <% lessonsForModule.forEach(n => { %>
+                    <option value="<%= n.id %>" <%= selectedLessonId === n.id ? 'selected' : '' %>><%= n.title || 'Untitled note' %></option>
+                  <% }) %>
+                </select>
+              </div>
+            </form>
+            <% if (selectedModule || selectedLessonId) { %>
+              <a href="/acebot" class="small">Clear context</a>
+            <% } %>
           </div>
         </aside>
       </div>
@@ -145,7 +168,7 @@
             <div class="mb-3">
               <label class="form-label">Files</label>
               <input class="form-control folder-upload-input" type="file" name="files" id="acebotFilesInput" multiple required>
-              <div class="form-text">Select multiple files, or check below to grab a whole folder. AceBot can read .txt, .md, .csv, .json, and .log files.</div>
+              <div class="form-text">Upload PDFs, Word, PowerPoint, images, or plain text. AceBot can currently scan the contents of .txt, .md, .csv, .json, and .log files — other types are stored as sources but not scanned yet.</div>
             </div>
             <div class="form-check mb-3">
               <input class="form-check-input folder-upload-toggle" type="checkbox" id="acebotFolderModeToggle">
@@ -160,6 +183,30 @@
             <button type="submit" class="btn btn-primary w-100">Upload</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Chat History Modal -->
+  <div class="modal fade" id="acebotHistoryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">All Chat History</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <% if (!history.length) { %><p class="text-muted small mb-0">No questions yet.</p><% } %>
+          <% history.forEach(h => { %>
+            <a href="?entry=<%= h.id %>&module=<%= encodeURIComponent(selectedModule) %>&lesson=<%= selectedLessonId || '' %>" class="upcoming-row text-decoration-none">
+              <i class="bi bi-chat-left-text"></i>
+              <div class="flex-grow-1">
+                <div class="fw-semibold small text-body"><%= h.question %></div>
+                <div class="text-muted small"><%= new Date(h.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></div>
+              </div>
+            </a>
+          <% }) %>
+        </div>
       </div>
     </div>
   </div>

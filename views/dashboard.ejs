@@ -45,53 +45,18 @@
                 <% } %>
               </div>
             <% } else { %>
-              <form method="POST" action="/dashboard/goal/add" class="row g-2 align-items-end mt-1">
-                <div class="col-md-7">
-                  <input class="form-control" name="title" placeholder="What's your goal today?" required>
-                </div>
-                <div class="col-md-3">
-                  <input class="form-control" type="date" name="due_date">
-                </div>
-                <div class="col-md-2">
-                  <button class="btn btn-primary w-100" type="submit">Set Goal</button>
+              <form method="POST" action="/dashboard/goal/add" class="mt-2">
+                <input class="form-control form-control-lg mb-3" name="title" placeholder="What's your goal today?" required>
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-8">
+                    <input class="form-control" type="date" name="due_date">
+                  </div>
+                  <div class="col-md-4">
+                    <button class="btn btn-primary w-100" type="submit">Set Goal</button>
+                  </div>
                 </div>
               </form>
             <% } %>
-          </div>
-
-          <div class="stats-row">
-            <div class="stat card p-3">
-              <div class="stat-top"><i class="bi bi-clock stat-icon"></i><h4>Study Today</h4></div>
-              <p class="stat-value"><%= stats.studyToday %></p>
-              <div class="stat-bottom">
-                <span class="delta up">+15m from yesterday</span>
-                <span class="sparkline bars"><i></i><i></i><i></i><i></i><i></i></span>
-              </div>
-            </div>
-            <div class="stat card p-3">
-              <div class="stat-top"><i class="bi bi-graph-up-arrow stat-icon"></i><h4>This Week</h4></div>
-              <p class="stat-value"><%= stats.studyWeek %></p>
-              <div class="stat-bottom">
-                <span class="delta up">+12% from last week</span>
-                <span class="sparkline line"></span>
-              </div>
-            </div>
-            <div class="stat card p-3">
-              <div class="stat-top"><i class="bi bi-bullseye stat-icon"></i><h4>This Month</h4></div>
-              <p class="stat-value"><%= stats.studyMonth %></p>
-              <div class="stat-bottom">
-                <span class="delta up">+18% from last month</span>
-                <span class="sparkline bars teal"><i></i><i></i><i></i><i></i><i></i></span>
-              </div>
-            </div>
-            <div class="stat card p-3">
-              <div class="stat-top"><i class="bi bi-fire stat-icon"></i><h4>Study Streak</h4></div>
-              <p class="stat-value"><%= stats.streak %> days</p>
-              <div class="stat-bottom">
-                <span class="delta warn">Keep it up!</span>
-                <span class="streak-ring"><i class="bi bi-fire"></i></span>
-              </div>
-            </div>
           </div>
 
           <div class="widgets-row">
@@ -128,37 +93,6 @@
         </section>
 
         <aside class="dashboard-rail">
-          <div class="card calendar-widget p-3">
-            <div class="widget-header">
-              <h4>Calendar</h4>
-              <a href="/calendar">View calendar</a>
-            </div>
-            <div class="calendar-nav">
-              <span class="month-label"><%= calendar.monthLabel %></span>
-              <div class="calendar-nav-btns">
-                <a class="icon-btn tiny" href="?y=<%= calendar.prev.y %>&m=<%= calendar.prev.m %>"><i class="bi bi-chevron-left"></i></a>
-                <a class="icon-btn tiny" href="?y=<%= calendar.next.y %>&m=<%= calendar.next.m %>"><i class="bi bi-chevron-right"></i></a>
-              </div>
-            </div>
-            <table class="mini-calendar-grid">
-              <thead>
-                <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
-              </thead>
-              <tbody>
-                <% calendar.weeks.forEach(week => { %>
-                  <tr>
-                    <% week.forEach(cell => { %>
-                      <td class="<%= !cell.inMonth ? 'muted-day' : '' %>">
-                        <span class="day-num <%= cell.isToday ? 'today' : '' %>"><%= cell.day %></span>
-                        <% if (cell.items.length) { %><span class="day-dot"></span><% } %>
-                      </td>
-                    <% }) %>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-
           <div class="card tasks-completed-widget p-3">
             <div class="widget-header">
               <h4>Tasks Completed</h4>
@@ -174,6 +108,12 @@
                 <p class="donut-encourage">You're doing great!</p>
               </div>
             </div>
+            <% if (goal) { %>
+              <div class="current-goal-note mt-3 pt-3">
+                <span class="goal-label">Today's Goal</span>
+                <div class="fw-semibold"><%= goal.title %></div>
+              </div>
+            <% } %>
           </div>
         </aside>
       </div>

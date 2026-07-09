@@ -57,12 +57,13 @@
                     <td class="<%= !cell.inMonth ? 'muted-day' : '' %> <%= cell.isToday ? 'today-cell' : '' %>">
                       <div class="day-cell-num"><%= cell.day %></div>
                       <% cell.items.slice(0, 3).forEach(ev => { %>
-                        <div class="event-pill">
+                        <% const pillTag = ev.isHomework ? 'div' : 'a'; %>
+                        <<%= pillTag %> class="event-pill" <% if (!ev.isHomework) { %>href="?<%= calendar.returnQuery %>&event=<%= ev.id %>"<% } %>>
                           <span class="event-dot" style="background: <%= ev.color || `var(--cat-${ev.category || 'default'}, var(--primary))` %>"></span>
                           <% if (ev.isHomework) { %><i class="bi <%= ev.icon %>"></i> <% } %>
                           <span class="<%= ev.completed ? 'text-decoration-line-through' : '' %>"><%= ev.title %></span><br>
                           <small><%= ev.isHomework ? 'Due' : (ev.start_time ? new Date(ev.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') %></small>
-                        </div>
+                        </<%= pillTag %>>
                       <% }) %>
                       <% if (cell.items.length > 3) { %><div class="text-muted small">+<%= cell.items.length - 3 %> more</div><% } %>
                     </td>
@@ -78,12 +79,13 @@
                 <div class="week-day-header"><%= d.label %> <span class="week-day-num"><%= d.dayNum %></span></div>
                 <% if (!d.items.length) { %><p class="text-muted small mb-0">No events</p><% } %>
                 <% d.items.forEach(ev => { %>
-                  <div class="event-pill">
+                  <% const pillTag = ev.isHomework ? 'div' : 'a'; %>
+                  <<%= pillTag %> class="event-pill" <% if (!ev.isHomework) { %>href="?<%= calendar.returnQuery %>&event=<%= ev.id %>"<% } %>>
                     <span class="event-dot" style="background: <%= ev.color || `var(--cat-${ev.category || 'default'}, var(--primary))` %>"></span>
                     <% if (ev.isHomework) { %><i class="bi <%= ev.icon %>"></i> <% } %>
                     <span class="<%= ev.completed ? 'text-decoration-line-through' : '' %>"><%= ev.title %></span><br>
                     <small><%= ev.isHomework ? 'Due' : new Date(ev.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) %></small>
-                  </div>
+                  </<%= pillTag %>>
                 <% }) %>
               </div>
             <% }) %>
@@ -110,7 +112,9 @@
                 <% if (ev.isHomework) { %>
                   <a class="btn btn-sm icon-btn" href="/homework" title="Manage in Homework"><i class="bi bi-box-arrow-up-right"></i></a>
                 <% } else { %>
+                  <a class="btn btn-sm icon-btn" href="?<%= calendar.returnQuery %>&event=<%= ev.id %>" title="Edit"><i class="bi bi-pencil"></i></a>
                   <form method="POST" action="/calendar/<%= ev.id %>/delete">
+                    <input type="hidden" name="returnQuery" value="<%= calendar.returnQuery %>">
                     <button class="btn btn-sm icon-btn" type="submit"><i class="bi bi-x"></i></button>
                   </form>
                 <% } %>
@@ -123,23 +127,39 @@
         <aside class="calendar-rail">
           <div class="card p-3">
             <div class="widget-header mb-2">
-              <h5 class="mb-0"><%= calendar.monthLabel %></h5>
+              <h5 class="mb-0">Event Details</h5>
+              <% if (selectedEvent) { %><a href="?<%= calendar.returnQuery %>">Close</a><% } %>
             </div>
-            <table class="mini-calendar-grid">
-              <thead><tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr></thead>
-              <tbody>
-                <% calendar.weeks.forEach(week => { %>
-                  <tr>
-                    <% week.forEach(cell => { %>
-                      <td class="<%= !cell.inMonth ? 'muted-day' : '' %>">
-                        <span class="day-num <%= cell.isToday ? 'today' : '' %>"><%= cell.day %></span>
-                        <% if (cell.items.length) { %><span class="day-dot"></span><% } %>
-                      </td>
-                    <% }) %>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
+            <% if (!selectedEvent) { %>
+              <p class="text-muted small mb-0">Click an event on the calendar to view or edit it here.</p>
+            <% } else { %>
+              <form method="POST" action="/calendar/<%= selectedEvent.id %>/edit">
+                <input type="hidden" name="returnQuery" value="<%= calendar.returnQuery %>">
+                <div class="mb-3">
+                  <label class="form-label">Title</label>
+                  <input class="form-control" name="title" value="<%= selectedEvent.title %>" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Start</label>
+                  <input class="form-control" type="datetime-local" name="start" value="<%= selectedEvent.start_time %>" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">End</label>
+                  <input class="form-control" type="datetime-local" name="end" value="<%= selectedEvent.end_time || '' %>">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Description</label>
+                  <textarea class="form-control" name="description"><%= selectedEvent.description || '' %></textarea>
+                </div>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-primary flex-grow-1" type="submit">Save Changes</button>
+                </div>
+              </form>
+              <form method="POST" action="/calendar/<%= selectedEvent.id %>/delete" class="mt-2">
+                <input type="hidden" name="returnQuery" value="<%= calendar.returnQuery %>">
+                <button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-trash"></i> Delete Event</button>
+              </form>
+            <% } %>
           </div>
 
           <div class="card p-3">
@@ -163,7 +183,9 @@
                 <% if (ev.isHomework) { %>
                   <a class="btn btn-sm icon-btn" href="/homework" title="Manage in Homework"><i class="bi bi-box-arrow-up-right"></i></a>
                 <% } else { %>
+                  <a class="btn btn-sm icon-btn" href="?<%= calendar.returnQuery %>&event=<%= ev.id %>" title="Edit"><i class="bi bi-pencil"></i></a>
                   <form method="POST" action="/calendar/<%= ev.id %>/delete">
+                    <input type="hidden" name="returnQuery" value="<%= calendar.returnQuery %>">
                     <button class="btn btn-sm icon-btn" type="submit"><i class="bi bi-x"></i></button>
                   </form>
                 <% } %>
@@ -241,7 +263,9 @@
               <% if (ev.isHomework) { %>
                 <a class="btn btn-sm icon-btn" href="/homework" title="Manage in Homework"><i class="bi bi-box-arrow-up-right"></i></a>
               <% } else { %>
+                <a class="btn btn-sm icon-btn" href="?<%= calendar.returnQuery %>&event=<%= ev.id %>" title="Edit"><i class="bi bi-pencil"></i></a>
                 <form method="POST" action="/calendar/<%= ev.id %>/delete">
+                  <input type="hidden" name="returnQuery" value="<%= calendar.returnQuery %>">
                   <button class="btn btn-sm icon-btn" type="submit"><i class="bi bi-x"></i></button>
                 </form>
               <% } %>

@@ -238,19 +238,7 @@ app.get('/dashboard', ensureAuthenticated, (req, res) => {
   const tasksPercent = tasksTotal ? Math.round((tasksCompleted / tasksTotal) * 100) : 0;
 
   const now = new Date();
-  const year = parseInt(req.query.y, 10) || now.getFullYear();
-  const month = (parseInt(req.query.m, 10) || now.getMonth() + 1) - 1;
   const todayKey = dateKey(now);
-
-  const eventsByDay = new Map();
-  const addMark = (key) => { if (!eventsByDay.has(key)) eventsByDay.set(key, [true]); };
-  myHomework.forEach(h => { if (h.due_date) addMark(dateKey(new Date(h.due_date))); });
-  myEvents.forEach(e => { if (e.start_time) addMark(dateKey(new Date(e.start_time))); });
-
-  const calendarWeeks = buildMonthGrid(year, month, eventsByDay, todayKey);
-  const monthLabel = new Date(year, month, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
-  const prev = month === 0 ? { y: year - 1, m: 12 } : { y: year, m: month };
-  const next = month === 11 ? { y: year + 1, m: 1 } : { y: year, m: month + 2 };
 
   const todaysEvents = myEvents.filter(e => e.start_time && dateKey(new Date(e.start_time)) === todayKey);
   const activeGoal = myGoals
@@ -264,11 +252,7 @@ app.get('/dashboard', ensureAuthenticated, (req, res) => {
     todaysEvents,
     goal: activeGoal,
     goalDueBadge: goalDueBadge(activeGoal),
-    calendar: { weeks: calendarWeeks, monthLabel, prev, next },
-    stats: {
-      studyToday: '1h 40m', studyWeek: '6h 30m', studyMonth: '18h 20m', streak: 3,
-      tasksCompleted, tasksTotal, tasksPercent
-    }
+    stats: { tasksCompleted, tasksTotal, tasksPercent }
   });
 });
 
@@ -373,11 +357,19 @@ app.get('/calendar', ensureAuthenticated, (req, res) => {
     .filter(e => e.start_time && new Date(e.start_time) >= new Date(new Date().toDateString()))
     .sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
 
+  const returnQuery = view === 'month'
+    ? `view=month&y=${year}&m=${month + 1}`
+    : `view=${view}&date=${anchorKey}`;
+
+  const eventIdParam = parseInt(req.query.event, 10);
+  const selectedEvent = eventIdParam ? myEvents.find(e => e.id === eventIdParam) : null;
+
   res.render('calendar', {
     title: 'Calendar',
-    calendar: { weeks, monthLabel, prev, next, year, month: month + 1, view, anchorKey, weekDays, weekLabel, weekPrevKey, weekNextKey, day },
+    calendar: { weeks, monthLabel, prev, next, year, month: month + 1, view, anchorKey, weekDays, weekLabel, weekPrevKey, weekNextKey, day, returnQuery },
     upcoming: allUpcoming.slice(0, 6),
-    allUpcoming
+    allUpcoming,
+    selectedEvent
   });
 });
 
@@ -387,10 +379,24 @@ app.post('/calendar/add', ensureAuthenticated, (req, res) => {
   res.redirect('/calendar');
 });
 
+app.post('/calendar/:id/edit', ensureAuthenticated, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const event = eventsList.find(e => e.id === id && e.user_id === req.session.userId);
+  const { title, description, start, end, returnQuery } = req.body;
+  if (event) {
+    event.title = title;
+    event.description = description;
+    event.start_time = start || null;
+    event.end_time = end || null;
+  }
+  res.redirect(`/calendar?${returnQuery || ''}${event ? `&event=${event.id}` : ''}`);
+});
+
 app.post('/calendar/:id/delete', ensureAuthenticated, (req, res) => {
   const id = parseInt(req.params.id, 10);
   eventsList = eventsList.filter(e => !(e.id === id && e.user_id === req.session.userId));
-  res.redirect('/calendar');
+  const returnQuery = req.body.returnQuery;
+  res.redirect(returnQuery ? `/calendar?${returnQuery}` : '/calendar');
 });
 
 // ================= Homework =================
@@ -435,11 +441,17 @@ app.get('/homework', ensureAuthenticated, (req, res) => {
   });
   const donutGradient = stops.length ? `conic-gradient(${stops.join(', ')})` : 'conic-gradient(rgba(var(--fg-rgb),0.08) 0 100%)';
 
-  res.render('homework', { title: 'Homework', homework: filtered, filter, counts, upcoming, donutGradient });
+  res.render('homework', { title: 'Homework', homework: filtered, filter, counts, upcoming, donutGradient, error: req.query.error || null });
 });
 
 app.post('/homework/add', ensureAuthenticated, (req, res) => {
   const { title, subject, description, due_date, progress } = req.body;
+  if (!title || !title.trim()) {
+    return res.redirect('/homework?error=' + encodeURIComponent('Title is required.'));
+  }
+  if (!due_date) {
+    return res.redirect('/homework?error=' + encodeURIComponent('Due date is required.'));
+  }
   homeworkList.push({
     id: nextId(homeworkList), user_id: req.session.userId, title, subject, description,
     due_date, status: 'pending', progress: parseInt(progress, 10) || 0
@@ -487,51 +499,85 @@ function extractKeywords(question) {
   return ((question || '').toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !ACEBOT_STOPWORDS.has(w));
 }
 
-function askAceBotAboutFile(question, fileText, fileName) {
+function askAceBotAboutSources(question, sources) {
   const keywords = extractKeywords(question);
-  const lines = fileText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const matches = keywords.length
-    ? lines.filter(line => keywords.some(k => line.toLowerCase().includes(k))).slice(0, 5)
-    : [];
-  if (matches.length) {
-    return `Here's what I found in "${fileName}":\n${matches.map(m => `• ${m}`).join('\n')}`;
+  const grouped = [];
+  sources.forEach(src => {
+    const lines = src.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const matches = keywords.length ? lines.filter(line => keywords.some(k => line.toLowerCase().includes(k))).slice(0, 3) : [];
+    if (matches.length) grouped.push({ name: src.name, matches });
+  });
+  if (!grouped.length) {
+    const names = sources.map(s => `"${s.name}"`).join(', ');
+    return `I looked through ${names} but couldn't find anything matching that directly. ${askAceBot(question)}`;
   }
-  return `I looked through "${fileName}" but couldn't find anything matching that directly. ${askAceBot(question)}`;
+  return grouped.map(g => `From "${g.name}":\n${g.matches.map(m => `• ${m}`).join('\n')}`).join('\n\n');
 }
 
 app.get('/acebot', ensureAuthenticated, (req, res) => {
-  const history = chatHistory.filter(c => c.user_id === req.session.userId).sort((a, b) => b.created_at - a.created_at);
-  const files = filesList.filter(f => f.user_id === req.session.userId).sort((a, b) => new Date(b.uploaded_at) - new Date(a.uploaded_at));
-  res.render('acebot', { title: 'AceBot', latest: history[0] || null, history: history.slice(0, 6), files });
+  const userId = req.session.userId;
+  const history = chatHistory.filter(c => c.user_id === userId).sort((a, b) => b.created_at - a.created_at);
+  const entryId = parseInt(req.query.entry, 10);
+  const selectedEntry = entryId ? history.find(c => c.id === entryId) : null;
+
+  const files = filesList.filter(f => f.user_id === userId).sort((a, b) => new Date(b.uploaded_at) - new Date(a.uploaded_at));
+  const filesWithMeta = files.map(f => {
+    const ext = (f.original_name.split('.').pop() || '').toLowerCase();
+    return { ...f, readable: ACEBOT_READABLE_EXTENSIONS.includes(ext) };
+  });
+  const notes = notesList.filter(n => n.user_id === userId).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+
+  const modules = [...new Set([...files, ...notes].map(item => item.subject).filter(Boolean))].sort();
+  const selectedModule = req.query.module || '';
+  const selectedLessonId = parseInt(req.query.lesson, 10) || null;
+  const lessonsForModule = selectedModule ? notes.filter(n => n.subject === selectedModule) : notes;
+
+  res.render('acebot', {
+    title: 'AceBot',
+    latest: selectedEntry || history[0] || null,
+    history: history.slice(0, 8),
+    files: filesWithMeta,
+    modules,
+    selectedModule,
+    selectedLessonId,
+    lessonsForModule
+  });
 });
 
 app.post('/acebot', ensureAuthenticated, (req, res) => {
+  const userId = req.session.userId;
   const question = req.body.question || '';
-  const fileId = parseInt(req.body.fileId, 10);
-  const file = fileId ? filesList.find(f => f.id === fileId && f.user_id === req.session.userId) : null;
+  const selectedModule = req.body.module || '';
+  const lessonId = parseInt(req.body.lessonId, 10);
 
-  let answer;
-  if (file) {
+  const activeFiles = filesList.filter(f => f.user_id === userId && f.usedForStudy)
+    .filter(f => !selectedModule || (f.subject || 'General') === selectedModule);
+
+  const sources = [];
+  activeFiles.forEach(file => {
     const ext = (file.original_name.split('.').pop() || '').toLowerCase();
-    if (ACEBOT_READABLE_EXTENSIONS.includes(ext)) {
-      try {
-        const text = fs.readFileSync(path.join(UPLOAD_DIR, file.stored_name), 'utf8');
-        answer = askAceBotAboutFile(question, text, file.original_name);
-      } catch (err) {
-        answer = askAceBot(question);
-      }
-    } else {
-      answer = `I can only read text-based files right now (.txt, .md, .csv, .json, .log) — "${file.original_name}" is a .${ext} file, so I can't scan its contents. Here's a general tip: ${askAceBot(question)}`;
-    }
-  } else {
-    answer = askAceBot(question);
+    if (!ACEBOT_READABLE_EXTENSIONS.includes(ext)) return;
+    try {
+      sources.push({ name: file.original_name, text: fs.readFileSync(path.join(UPLOAD_DIR, file.stored_name), 'utf8') });
+    } catch (err) { /* skip unreadable file */ }
+  });
+
+  if (lessonId) {
+    const lessonNote = notesList.find(n => n.id === lessonId && n.user_id === userId);
+    if (lessonNote) sources.push({ name: lessonNote.title || 'Note', text: lessonNote.body || '' });
   }
 
+  const answer = sources.length ? askAceBotAboutSources(question, sources) : askAceBot(question);
+
   chatHistory.push({
-    id: nextId(chatHistory), user_id: req.session.userId, question, answer,
-    file_name: file ? file.original_name : null, created_at: new Date()
+    id: nextId(chatHistory), user_id: userId, question, answer,
+    source_names: sources.map(s => s.name), created_at: new Date()
   });
-  res.redirect('/acebot');
+
+  const params = new URLSearchParams();
+  if (selectedModule) params.set('module', selectedModule);
+  if (lessonId) params.set('lesson', lessonId);
+  res.redirect(`/acebot${params.toString() ? '?' + params.toString() : ''}`);
 });
 
 // ================= Notes =================
@@ -620,7 +666,7 @@ app.post('/files/add', ensureAuthenticated, upload.array('files', 100), (req, re
     filesList.push({
       id: nextId(filesList), user_id: req.session.userId,
       original_name: file.originalname, stored_name: file.filename,
-      size: file.size, subject, uploaded_at: new Date()
+      size: file.size, subject, uploaded_at: new Date(), usedForStudy: true
     });
   });
   const redirectTo = req.body.redirectTo === '/acebot' ? '/acebot' : '/files';
@@ -632,6 +678,17 @@ app.get('/files/:id/download', ensureAuthenticated, (req, res) => {
   const file = filesList.find(f => f.id === id && f.user_id === req.session.userId);
   if (!file) return res.status(404).render('404', { title: 'Page Not Found' });
   res.download(path.join(UPLOAD_DIR, file.stored_name), file.original_name);
+});
+
+app.post('/files/:id/toggle-study', ensureAuthenticated, (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const file = filesList.find(f => f.id === id && f.user_id === req.session.userId);
+  if (file) file.usedForStudy = !file.usedForStudy;
+  const redirectTo = req.body.redirectTo === '/files' ? '/files' : '/acebot';
+  const params = new URLSearchParams();
+  if (req.body.module) params.set('module', req.body.module);
+  if (req.body.lesson) params.set('lesson', req.body.lesson);
+  res.redirect(`${redirectTo}${params.toString() ? '?' + params.toString() : ''}`);
 });
 
 app.post('/files/:id/delete', ensureAuthenticated, (req, res) => {
