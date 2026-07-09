@@ -1,0 +1,38 @@
+<aside class="sidebar">
+  <div class="sidebar-top">
+    <a href="/dashboard" class="logo">
+      <span class="logo-mark">
+        <img src="/images/logo.svg" width="28" height="28" alt="">
+      </span>
+      <span class="logo-text">HexaBloom</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="/dashboard" class="nav-link <%= active === 'dashboard' ? 'active' : '' %>">
+        <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+      </a>
+      <a href="/calendar" class="nav-link <%= active === 'calendar' ? 'active' : '' %>">
+        <i class="bi bi-calendar3"></i><span>Calendar</span>
+      </a>
+      <a href="/homework" class="nav-link <%= active === 'homework' ? 'active' : '' %>">
+        <i class="bi bi-book"></i><span>Homework</span>
+      </a>
+      <a href="/files" class="nav-link <%= active === 'files' ? 'active' : '' %>">
+        <i class="bi bi-file-earmark-text"></i><span>Files</span>
+      </a>
+      <a href="/notes" class="nav-link <%= active === 'notes' ? 'active' : '' %>">
+        <i class="bi bi-sticky"></i><span>Notes</span>
+      </a>
+      <a href="/acebot" class="nav-link <%= active === 'acebot' ? 'active' : '' %>">
+        <i class="bi bi-robot"></i><span>AceBot</span>
+      </a>
+      <a href="/settings" class="nav-link <%= active === 'settings' ? 'active' : '' %>">
+        <i class="bi bi-gear"></i><span>Settings</span>
+      </a>
+    </nav>
+  </div>
+
+  <div class="sidebar-bottom">
+    <a href="/logout" class="nav-link logout-link"><i class="bi bi-box-arrow-right"></i><span>Log Out</span></a>
+  </div>
+</aside>

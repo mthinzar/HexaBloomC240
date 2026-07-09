@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="<%= theme %>">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" type="image/svg+xml" href="/images/logo.svg">
+</head>
+<body>
+  <div class="app-wrapper">
+    <%- include('partials/sidebar', { active: 'settings' }) %>
+
+    <div class="main-content">
+      <%- include('partials/topbar', { pageTitle: 'Settings' }) %>
+      <p class="page-subtitle">Manage your preferences and personalise your study experience.</p>
+
+      <% if (success) { %><div class="alert alert-success"><%= success %></div><% } %>
+      <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+
+      <div class="settings-layout">
+        <div class="card p-2 settings-nav">
+          <button class="settings-tab-btn <%= tab === 'account' ? 'active' : '' %>" data-tab="account"><i class="bi bi-person"></i> Account</button>
+          <button class="settings-tab-btn <%= tab === 'appearance' ? 'active' : '' %>" data-tab="appearance"><i class="bi bi-palette"></i> Appearance</button>
+          <button class="settings-tab-btn <%= tab === 'notifications' ? 'active' : '' %>" data-tab="notifications"><i class="bi bi-bell"></i> Notifications</button>
+          <button class="settings-tab-btn <%= tab === 'study' ? 'active' : '' %>" data-tab="study"><i class="bi bi-journal-bookmark"></i> Study Preferences</button>
+          <button class="settings-tab-btn <%= tab === 'privacy' ? 'active' : '' %>" data-tab="privacy"><i class="bi bi-shield-lock"></i> Privacy &amp; Security</button>
+          <button class="settings-tab-btn <%= tab === 'about' ? 'active' : '' %>" data-tab="about"><i class="bi bi-info-circle"></i> About</button>
+        </div>
+
+        <div class="settings-main">
+          <div class="settings-panel <%= tab === 'account' ? '' : 'd-none' %>" data-panel="account">
+            <div class="card p-4 mb-3">
+              <h5 class="mb-3">Account Information</h5>
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="avatar avatar-lg"><i class="bi bi-person-circle"></i></span>
+                <div>
+                  <div class="fw-semibold"><%= user.name %></div>
+                  <div class="text-muted small"><%= user.email %></div>
+                </div>
+              </div>
+              <form method="POST" action="/settings/profile" class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Full Name</label>
+                  <input class="form-control" name="name" value="<%= user.name %>" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Email Address</label>
+                  <input class="form-control" value="<%= user.email %>" disabled>
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-primary" type="submit">Save Changes</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card p-4">
+              <h5 class="mb-3">Account Actions</h5>
+              <form method="POST" action="/settings/password" class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Current Password</label>
+                  <input class="form-control" type="password" name="current_password" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">New Password</label>
+                  <input class="form-control password-strength-input" type="password" name="new_password" required minlength="8"
+                    pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}"
+                    title="At least 8 characters, with uppercase, lowercase, a number, and a special character.">
+                  <div class="password-strength-meter mt-2"><span></span></div>
+                  <div class="form-text">At least 8 characters, with an uppercase letter, a lowercase letter, a number, and a special character.</div>
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-outline-light" type="submit">Change Password</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="settings-panel <%= tab === 'appearance' ? '' : 'd-none' %>" data-panel="appearance">
+            <div class="card p-4">
+              <h5 class="mb-1">Theme</h5>
+              <p class="text-muted small mb-3">Choose how HexaBloom looks on your screen.</p>
+              <form method="POST" action="/settings/appearance">
+                <div class="theme-option-row mb-3">
+                  <label class="theme-option <%= user.theme === 'dark' ? 'selected' : '' %>">
+                    <input type="radio" name="theme" value="dark" <%= user.theme === 'dark' ? 'checked' : '' %> class="visually-hidden">
+                    <span class="theme-option-preview theme-preview-dark">
+                      <i class="bi bi-moon-stars-fill"></i>
+                    </span>
+                    <span class="theme-option-label">Dark Mode</span>
+                  </label>
+                  <label class="theme-option <%= user.theme === 'light' ? 'selected' : '' %>">
+                    <input type="radio" name="theme" value="light" <%= user.theme === 'light' ? 'checked' : '' %> class="visually-hidden">
+                    <span class="theme-option-preview theme-preview-light">
+                      <i class="bi bi-sun-fill"></i>
+                    </span>
+                    <span class="theme-option-label">Light Mode</span>
+                  </label>
+                </div>
+                <button class="btn btn-primary" type="submit">Save Appearance</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="settings-panel <%= tab === 'notifications' ? '' : 'd-none' %>" data-panel="notifications">
+            <div class="card p-4">
+              <h5 class="mb-1">Notification Preferences</h5>
+              <p class="text-muted small mb-3">Choose what shows up in your notification bell at the top of every page.</p>
+              <form method="POST" action="/settings/notifications">
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" name="notify_homework" id="notifyHomework" <%= user.notifyPrefs.homework ? 'checked' : '' %>>
+                  <label class="form-check-label" for="notifyHomework">Homework due today or tomorrow</label>
+                </div>
+                <div class="form-check form-switch mb-2">
+                  <input class="form-check-input" type="checkbox" name="notify_overdue" id="notifyOverdue" <%= user.notifyPrefs.overdue ? 'checked' : '' %>>
+                  <label class="form-check-label" for="notifyOverdue">Overdue homework alerts</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                  <input class="form-check-input" type="checkbox" name="notify_events" id="notifyEvents" <%= user.notifyPrefs.events ? 'checked' : '' %>>
+                  <label class="form-check-label" for="notifyEvents">Today's calendar events</label>
+                </div>
+                <button class="btn btn-primary" type="submit">Save Preferences</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="settings-panel <%= tab === 'study' ? '' : 'd-none' %>" data-panel="study">
+            <div class="card p-4">
+              <h5 class="mb-1">Study Preferences</h5>
+              <p class="text-muted small mb-3">Personalise your daily study rhythm.</p>
+              <form method="POST" action="/settings/study" class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Daily Study Goal (hours)</label>
+                  <input class="form-control" type="number" min="0.5" max="12" step="0.5" name="study_goal_hours" value="<%= user.studyGoalHours %>">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Preferred Study Time</label>
+                  <select class="form-select" name="preferred_time">
+                    <% ['Morning', 'Afternoon', 'Evening', 'Late night'].forEach(t => { %>
+                      <% const val = t.toLowerCase(); %>
+                      <option value="<%= val %>" <%= user.preferredTime === val ? 'selected' : '' %>><%= t %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-primary" type="submit">Save Study Preferences</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="settings-panel <%= tab === 'privacy' ? '' : 'd-none' %>" data-panel="privacy">
+            <div class="card p-4 mb-3">
+              <h5 class="mb-1">Privacy</h5>
+              <p class="text-muted small mb-3">Control what other students can see about your activity.</p>
+              <form method="POST" action="/settings/privacy">
+                <div class="form-check form-switch mb-3">
+                  <input class="form-check-input" type="checkbox" name="show_streak" id="showStreak" <%= user.privacy.showStreak ? 'checked' : '' %>>
+                  <label class="form-check-label" for="showStreak">Show my study streak to classmates</label>
+                </div>
+                <button class="btn btn-primary" type="submit">Save Privacy Settings</button>
+              </form>
+            </div>
+            <div class="card p-4 danger-zone">
+              <h5 class="mb-1 text-danger">Danger Zone</h5>
+              <p class="text-muted small mb-3">Deleting your account permanently removes your homework, events, notes, files, and goals. This cannot be undone.</p>
+              <form method="POST" action="/settings/delete-account" onsubmit="return confirm('Delete your HexaBloom account? This cannot be undone.');">
+                <button class="btn btn-outline-danger" type="submit">Delete My Account</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="settings-panel <%= tab === 'about' ? '' : 'd-none' %>" data-panel="about">
+            <div class="card p-4">
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <img src="/images/logo.svg" width="40" height="40" alt="">
+                <div>
+                  <h5 class="mb-0">HexaBloom</h5>
+                  <div class="text-muted small">Version 1.0.0</div>
+                </div>
+              </div>
+              <p class="text-muted small">HexaBloom is a study companion built for polytechnic students — bringing your calendar, homework, notes, files, and an AI study assistant into one calm dashboard.</p>
+              <ul class="text-muted small mb-0">
+                <li>Built with Node.js, Express, and EJS</li>
+                <li>Made as a C240 AI Innovation &amp; Essentials project</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <aside class="settings-rail">
+          <div class="card p-3">
+            <h6 class="mb-2">Storage Usage</h6>
+            <p class="text-muted small">You are using 6.8 GB of 10 GB.</p>
+            <div class="goal-progress-track"><div class="progress-fill" style="width: 68%"></div></div>
+            <div class="d-flex justify-content-between small text-muted mt-1">
+              <span>68% used</span><span>3.2 GB free</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <a href="/acebot" class="acebot-fab" title="Ask AceBot"><i class="bi bi-robot"></i></a>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="<%= theme %>">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" type="image/svg+xml" href="/images/logo.svg">
+</head>
+<body>
+  <div class="app-wrapper">
+    <%- include('partials/sidebar', { active: 'notes' }) %>
+
+    <div class="main-content">
+      <%- include('partials/topbar', { pageTitle: 'Notes' }) %>
+      <p class="page-subtitle">Your ideas, summaries, and study notes — all in one place.</p>
+
+      <div class="d-flex gap-2 mb-3">
+        <form method="GET" action="/notes" class="flex-grow-1">
+          <input class="form-control" type="search" name="q" value="<%= search %>" placeholder="Search notes...">
+        </form>
+        <button class="btn btn-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#addNoteModal"><i class="bi bi-plus-lg"></i> New Note</button>
+      </div>
+
+      <div class="notes-layout">
+        <div class="card p-3 notes-list-card">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">All Notes</h6>
+            <span class="text-muted small"><%= totalCount %> notes</span>
+          </div>
+          <div class="notes-list">
+            <% if (!notes.length) { %><p class="text-muted small">No notes found.</p><% } %>
+            <% notes.forEach(n => { %>
+              <a href="?id=<%= n.id %>&q=<%= search %>" class="note-list-item <%= active && active.id === n.id ? 'active' : '' %>">
+                <div class="d-flex justify-content-between">
+                  <strong class="small"><%= n.title || 'Untitled' %></strong>
+                  <% if (n.subject) { %><span class="badge-module tiny"><%= n.subject %></span><% } %>
+                </div>
+                <div class="text-muted small"><%= new Date(n.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) %></div>
+                <div class="text-muted small text-truncate"><%= n.body %></div>
+              </a>
+            <% }) %>
+          </div>
+        </div>
+
+        <div class="card p-4 note-detail-card">
+          <% if (active) { %>
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <h4 class="mb-1"><%= active.title || 'Untitled' %></h4>
+                <% if (active.subject) { %><span class="badge-module"><%= active.subject %></span><% } %>
+                <span class="text-muted small ms-2"><%= new Date(active.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %></span>
+              </div>
+              <div class="d-flex gap-2">
+                <form method="POST" action="/notes/<%= active.id %>/pin">
+                  <button class="btn btn-sm icon-btn" type="submit" title="Pin"><i class="bi <%= active.pinned ? 'bi-pin-fill text-primary' : 'bi-pin' %>"></i></button>
+                </form>
+                <form method="POST" action="/notes/<%= active.id %>/delete">
+                  <button class="btn btn-sm icon-btn" type="submit" title="Delete"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </div>
+            <hr>
+            <div class="note-body-text"><%= active.body %></div>
+            <div class="text-muted small mt-4">Updated <%= new Date(active.updated_at).toLocaleString() %></div>
+          <% } else { %>
+            <p class="text-muted text-center py-5 mb-0">Select a note or create a new one to get started.</p>
+          <% } %>
+        </div>
+
+        <aside class="notes-rail">
+          <div class="card p-3">
+            <h6 class="mb-2">Categories</h6>
+            <a href="/notes" class="category-row <%= !categoryFilter ? 'active' : '' %>">
+              <span class="dot" style="background:#8b5cf6"></span> All Notes <strong class="ms-auto"><%= totalCount %></strong>
+            </a>
+            <% Object.keys(categoryCounts).forEach((cat, i) => { %>
+              <a href="?category=<%= encodeURIComponent(cat) %>" class="category-row <%= categoryFilter === cat ? 'active' : '' %>">
+                <span class="dot" style="background: var(--cat-color-<%= i % 5 %>)"></span> <%= cat %> <strong class="ms-auto"><%= categoryCounts[cat] %></strong>
+              </a>
+            <% }) %>
+          </div>
+
+          <div class="card p-3">
+            <div class="widget-header mb-2">
+              <h6 class="mb-0">Pinned Notes</h6>
+              <a href="#">View all</a>
+            </div>
+            <% if (!pinned.length) { %><p class="text-muted small mb-0">No pinned notes yet.</p><% } %>
+            <% pinned.forEach(n => { %>
+              <a href="?id=<%= n.id %>" class="upcoming-row text-decoration-none">
+                <span class="hw-icon status-pending"><i class="bi bi-file-earmark-text"></i></span>
+                <div class="flex-grow-1">
+                  <div class="fw-semibold small text-body"><%= n.title || 'Untitled' %></div>
+                  <div class="text-muted small"><%= n.subject || 'General' %> · <%= new Date(n.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) %></div>
+                </div>
+                <i class="bi bi-star-fill text-primary small"></i>
+              </a>
+            <% }) %>
+          </div>
+
+          <div class="card p-3 study-tip-card">
+            <h6><i class="bi bi-stars"></i> Study Tip</h6>
+            <p class="mb-0 small">Great notes today, better understanding tomorrow!</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Note Modal -->
+  <div class="modal fade" id="addNoteModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form method="POST" action="/notes/add">
+          <div class="modal-header">
+            <h5 class="modal-title">New Note</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label">Title</label>
+              <input class="form-control" name="title" placeholder="Title">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Category</label>
+              <input class="form-control" name="subject" placeholder="e.g. Data Structures">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Content</label>
+              <textarea class="form-control" name="body" rows="6" placeholder="Write your note..."></textarea>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="pinned" id="pinned">
+              <label class="form-check-label" for="pinned">Pin this note</label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-primary w-100">Save Note</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <a href="/acebot" class="acebot-fab" title="Ask AceBot"><i class="bi bi-robot"></i></a>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>
