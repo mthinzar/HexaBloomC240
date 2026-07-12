@@ -193,11 +193,8 @@
         <aside class="settings-rail">
           <div class="card p-3">
             <h6 class="mb-2">Storage Usage</h6>
-            <p class="text-muted small">You are using 6.8 GB of 10 GB.</p>
-            <div class="goal-progress-track"><div class="progress-fill" style="width: 68%"></div></div>
-            <div class="d-flex justify-content-between small text-muted mt-1">
-              <span>68% used</span><span>3.2 GB free</span>
-            </div>
+            <p class="text-muted small mb-1"><%= storage.totalMb %> MB used across <%= storage.fileCount %> file<%= storage.fileCount === 1 ? '' : 's' %>.</p>
+            <p class="text-muted small mb-0">Each file can be up to 25 MB. <a href="/files">Manage files</a></p>
           </div>
         </aside>
       </div>

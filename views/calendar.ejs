@@ -204,6 +204,7 @@
     <div class="modal-dialog">
       <div class="modal-content">
         <form method="POST" action="/calendar/add">
+          <input type="hidden" name="returnQuery" value="<%= calendar.returnQuery %>">
           <div class="modal-header">
             <h5 class="modal-title">Add Event</h5>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>

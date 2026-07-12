@@ -6,6 +6,9 @@ const fs = require('fs');
 const crypto = require('crypto');
 const session = require('express-session');
 const multer = require('multer');
+const mammoth = require('mammoth');
+const JSZip = require('jszip');
+const { PDFParse } = require('pdf-parse');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -132,12 +135,10 @@ async function sendToN8n(payload) {
   const response = await fetch(webhookUrl, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'x-acebot-token': securityToken
     },
-    body: JSON.stringify({
-      token: securityToken,
-      ...payload
-    })
+    body: JSON.stringify(payload)
   });
 
   if (!response.ok) {
@@ -196,6 +197,13 @@ app.use((req, res, next) => {
   res.locals.notifications = req.session.userId ? buildNotifications(req.session.userId) : [];
   const account = req.session.userId ? currentUser(req) : null;
   res.locals.theme = (account && account.theme) || 'dark';
+  if (req.session.userId) {
+    const myFiles = filesList.filter(f => f.user_id === req.session.userId);
+    const totalBytes = myFiles.reduce((sum, f) => sum + (f.size || 0), 0);
+    res.locals.storage = { fileCount: myFiles.length, totalMb: (totalBytes / (1024 * 1024)).toFixed(1) };
+  } else {
+    res.locals.storage = null;
+  }
   next();
 });
 
@@ -277,8 +285,12 @@ app.get('/dashboard', ensureAuthenticated, (req, res) => {
     .filter(g => g.status === 'active')
     .sort((a, b) => (a.due_date ? new Date(a.due_date) : Infinity) - (b.due_date ? new Date(b.due_date) : Infinity))[0];
 
+  const hour = now.getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
   res.render('dashboard', {
     title: 'Dashboard',
+    greeting,
     homework: myHomework,
     files: myFiles,
     todaysEvents,
@@ -406,9 +418,9 @@ app.get('/calendar', ensureAuthenticated, (req, res) => {
 });
 
 app.post('/calendar/add', ensureAuthenticated, (req, res) => {
-  const { title, description, start, end, category } = req.body;
+  const { title, description, start, end, category, returnQuery } = req.body;
   eventsList.push({ id: nextId(eventsList), user_id: req.session.userId, title, description, start_time: start || null, end_time: end || null, category });
-  res.redirect('/calendar');
+  res.redirect(returnQuery ? `/calendar?${returnQuery}` : '/calendar');
 });
 
 app.post('/calendar/:id/edit', ensureAuthenticated, (req, res) => {
@@ -493,18 +505,21 @@ app.post('/homework/add', ensureAuthenticated, async (req, res) => {
     }
 
     const user = currentUser(req);
-    await sendToN8n({
-      action: "addHomework",
-      userId: req.session.userId,
-      userName: user.name,
-      userEmail: user.email,
+    // Best-effort notification only — n8n being unreachable must never block adding homework.
+    // due_date arrives as a single "YYYY-MM-DDTHH:mm" value from the datetime-local input;
+    // the n8n workflow expects separate due_date / due_time fields.
+    const [dueDateOnly, dueTimeOnly] = (due_date || '').split('T');
+    sendToN8n({
+      action: "add_homework",
+      student_id: req.session.userId,
+      student_name: user.name,
+      student_email: user.email,
       title,
       subject,
       description,
-      due_date,
-      progress
-
-    });
+      due_date: dueDateOnly || '',
+      due_time: dueTimeOnly || ''
+    }).catch(err => console.error('n8n notify failed:', err.message));
 
     homeworkList.push({
       id: nextId(homeworkList),
@@ -560,24 +575,83 @@ function askAceBot(question) {
   return 'I can help explain your lecturer notes in simple terms. Please ask about a topic or concept.';
 }
 
-const ACEBOT_READABLE_EXTENSIONS = ['txt', 'md', 'markdown', 'csv', 'json', 'log'];
+const ACEBOT_PLAINTEXT_EXTENSIONS = ['txt', 'md', 'markdown', 'csv', 'json', 'log'];
+const ACEBOT_READABLE_EXTENSIONS = [...ACEBOT_PLAINTEXT_EXTENSIONS, 'pdf', 'docx', 'pptx'];
 const ACEBOT_STOPWORDS = new Set(['what', 'is', 'are', 'the', 'a', 'an', 'of', 'in', 'on', 'to', 'for', 'and', 'or', 'how', 'does', 'do', 'can', 'you', 'please', 'me', 'my', 'about', 'this', 'that', 'with']);
 
 function extractKeywords(question) {
   return ((question || '').toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !ACEBOT_STOPWORDS.has(w));
 }
 
+// ---------- File content extraction (so AceBot can actually read uploaded study material) ----------
+async function extractPdfText(filePath) {
+  const parser = new PDFParse({ data: fs.readFileSync(filePath) });
+  try {
+    const result = await parser.getText();
+    return result.text;
+  } finally {
+    await parser.destroy();
+  }
+}
+
+async function extractDocxText(filePath) {
+  const result = await mammoth.extractRawText({ path: filePath });
+  return result.value;
+}
+
+async function extractPptxText(filePath) {
+  const zip = await JSZip.loadAsync(fs.readFileSync(filePath));
+  const slideFiles = Object.keys(zip.files)
+    .filter(name => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+    .sort((a, b) => parseInt(a.match(/slide(\d+)\.xml/)[1], 10) - parseInt(b.match(/slide(\d+)\.xml/)[1], 10));
+
+  const slideTexts = [];
+  for (const name of slideFiles) {
+    const xml = await zip.files[name].async('string');
+    const runs = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]);
+    if (runs.length) slideTexts.push(`Slide ${slideTexts.length + 1}: ${runs.join(' ')}`);
+  }
+  return slideTexts.join('\n');
+}
+
+async function extractFileText(filePath, ext) {
+  if (ACEBOT_PLAINTEXT_EXTENSIONS.includes(ext)) return fs.readFileSync(filePath, 'utf8');
+  if (ext === 'pdf') return extractPdfText(filePath);
+  if (ext === 'docx') return extractDocxText(filePath);
+  if (ext === 'pptx') return extractPptxText(filePath);
+  return null;
+}
+
+// Splits extracted text into short, independently-searchable chunks (PDF/PPTX text often
+// arrives as one long block per page/slide, so we also split on sentence boundaries).
+function splitIntoChunks(text) {
+  return text
+    .split(/\r?\n/)
+    .flatMap(line => line.split(/(?<=[.?!])\s+(?=[A-Z0-9])/))
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
 function askAceBotAboutSources(question, sources) {
   const keywords = extractKeywords(question);
   const grouped = [];
   sources.forEach(src => {
-    const lines = src.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const matches = keywords.length ? lines.filter(line => keywords.some(k => line.toLowerCase().includes(k))).slice(0, 3) : [];
-    if (matches.length) grouped.push({ name: src.name, matches });
+    const chunks = splitIntoChunks(src.text || '');
+    const scored = chunks
+      .map(chunk => {
+        const lower = chunk.toLowerCase();
+        const score = keywords.reduce((acc, k) => acc + (lower.includes(k) ? 1 : 0), 0);
+        return { chunk, score };
+      })
+      .filter(c => c.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(c => (c.chunk.length > 280 ? `${c.chunk.slice(0, 277)}…` : c.chunk));
+    if (scored.length) grouped.push({ name: src.name, matches: scored });
   });
   if (!grouped.length) {
     const names = sources.map(s => `"${s.name}"`).join(', ');
-    return `I looked through ${names} but couldn't find anything matching that directly. ${askAceBot(question)}`;
+    return `I looked through ${names} but couldn't find anything matching "${question}" directly. ${askAceBot(question)}`;
   }
   return grouped.map(g => `From "${g.name}":\n${g.matches.map(m => `• ${m}`).join('\n')}`).join('\n\n');
 }
@@ -612,7 +686,7 @@ app.get('/acebot', ensureAuthenticated, (req, res) => {
   });
 });
 
-app.post('/acebot', ensureAuthenticated, (req, res) => {
+app.post('/acebot', ensureAuthenticated, async (req, res) => {
   const userId = req.session.userId;
   const question = req.body.question || '';
   const selectedModule = req.body.module || '';
@@ -622,13 +696,16 @@ app.post('/acebot', ensureAuthenticated, (req, res) => {
     .filter(f => !selectedModule || (f.subject || 'General') === selectedModule);
 
   const sources = [];
-  activeFiles.forEach(file => {
+  for (const file of activeFiles) {
     const ext = (file.original_name.split('.').pop() || '').toLowerCase();
-    if (!ACEBOT_READABLE_EXTENSIONS.includes(ext)) return;
+    if (!ACEBOT_READABLE_EXTENSIONS.includes(ext)) continue;
     try {
-      sources.push({ name: file.original_name, text: fs.readFileSync(path.join(UPLOAD_DIR, file.stored_name), 'utf8') });
-    } catch (err) { /* skip unreadable file */ }
-  });
+      const text = await extractFileText(path.join(UPLOAD_DIR, file.stored_name), ext);
+      if (text && text.trim()) sources.push({ name: file.original_name, text });
+    } catch (err) {
+      console.error(`AceBot could not read "${file.original_name}":`, err.message);
+    }
+  }
 
   if (lessonId) {
     const lessonNote = notesList.find(n => n.id === lessonId && n.user_id === userId);
