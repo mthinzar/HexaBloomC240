@@ -1,186 +1,911 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="<%= theme %>">
+<html lang="en" data-bs-theme="<%= theme || 'dark' %>">
+
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= title %></title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="/css/styles.css">
-  <link rel="icon" type="image/svg+xml" href="/images/logo.svg">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <title><%= title || 'Homework | HexaBloom' %></title>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  >
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  >
+
+  <link
+    rel="stylesheet"
+    href="/css/styles.css"
+  >
+
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="/images/logo.svg"
+  >
 </head>
+
 <body>
+
   <div class="app-wrapper">
+
+    <!-- Sidebar -->
     <%- include('partials/sidebar', { active: 'homework' }) %>
 
-    <div class="main-content">
-      <%- include('partials/topbar', { pageTitle: 'Homework' }) %>
-      <p class="page-subtitle">Track your assignments and never miss a deadline.</p>
-      <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+    <!-- Main Content -->
+    <main class="main-content">
 
-      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div class="filter-tabs">
-          <a href="?filter=all" class="filter-tab <%= filter === 'all' ? 'active' : '' %>">All</a>
-          <a href="?filter=pending" class="filter-tab <%= filter === 'pending' ? 'active' : '' %>">Pending</a>
-          <a href="?filter=completed" class="filter-tab <%= filter === 'completed' ? 'active' : '' %>">Completed</a>
-          <a href="?filter=overdue" class="filter-tab <%= filter === 'overdue' ? 'active' : '' %>">Overdue</a>
+      <%- include('partials/topbar', { pageTitle: 'Homework' }) %>
+
+      <p class="page-subtitle">
+        Track your assignments and never miss a deadline.
+      </p>
+
+      <!-- Error Message -->
+      <% if (typeof error !== 'undefined' && error) { %>
+        <div
+          class="alert alert-danger alert-dismissible fade show"
+          role="alert"
+        >
+          <i class="bi bi-exclamation-circle me-2"></i>
+          <%= error %>
+
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="alert"
+            aria-label="Close"
+          ></button>
         </div>
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addHomeworkModal"><i class="bi bi-plus-lg"></i> Add Homework</button>
+      <% } %>
+
+      <!-- Success Message -->
+      <% if (typeof success !== 'undefined' && success) { %>
+        <div
+          class="alert alert-success alert-dismissible fade show"
+          role="alert"
+        >
+          <i class="bi bi-check-circle me-2"></i>
+          <%= success %>
+
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="alert"
+            aria-label="Close"
+          ></button>
+        </div>
+      <% } %>
+
+      <!-- Filter and Add Homework -->
+      <div
+        class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2"
+      >
+
+        <div class="filter-tabs">
+
+          <a
+            href="/homework?filter=all"
+            class="filter-tab <%= filter === 'all' ? 'active' : '' %>"
+          >
+            All
+          </a>
+
+          <a
+            href="/homework?filter=pending"
+            class="filter-tab <%= filter === 'pending' ? 'active' : '' %>"
+          >
+            Pending
+          </a>
+
+          <a
+            href="/homework?filter=completed"
+            class="filter-tab <%= filter === 'completed' ? 'active' : '' %>"
+          >
+            Completed
+          </a>
+
+          <a
+            href="/homework?filter=overdue"
+            class="filter-tab <%= filter === 'overdue' ? 'active' : '' %>"
+          >
+            Overdue
+          </a>
+
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          data-bs-toggle="modal"
+          data-bs-target="#addHomeworkModal"
+        >
+          <i class="bi bi-plus-lg me-1"></i>
+          Add Homework
+        </button>
+
       </div>
 
       <div class="homework-layout">
-        <div class="card p-3 homework-table-card">
-          <% if (!homework.length) { %>
-            <p class="text-muted text-center py-5 mb-0">No homework in this view yet.</p>
+
+        <!-- Homework Table -->
+        <section class="card p-3 homework-table-card">
+
+          <% if (!homework || homework.length === 0) { %>
+
+            <div class="text-center py-5">
+
+              <i
+                class="bi bi-journal-check display-5 text-muted"
+              ></i>
+
+              <h5 class="mt-3">No homework found</h5>
+
+              <p class="text-muted mb-3">
+                Add your first homework assignment to get started.
+              </p>
+
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#addHomeworkModal"
+              >
+                <i class="bi bi-plus-lg me-1"></i>
+                Add Homework
+              </button>
+
+            </div>
+
           <% } else { %>
-            <table class="table table-borderless align-middle mb-0 homework-table">
-              <thead>
-                <tr class="text-muted small">
-                  <th>Assignment</th>
-                  <th>Module</th>
-                  <th>Due Date</th>
-                  <th style="width: 180px;">Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <% homework.forEach(h => { %>
-                  <tr>
-                    <td>
-                      <div class="d-flex align-items-center gap-3">
-                        <span class="hw-icon status-<%= h.displayStatus %>"><i class="bi <%= h.icon %>"></i></span>
-                        <div>
-                          <div class="fw-semibold"><%= h.title %></div>
-                          <div class="text-muted small"><%= h.description %></div>
-                        </div>
-                      </div>
-                    </td>
-                    <td><% if (h.subject) { %><span class="badge-module"><%= h.subject %></span><% } %></td>
-                    <td>
-                      <div><%= h.due_date ? new Date(h.due_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'No due date' %></div>
-                      <div class="text-muted small"><%= h.due_date ? new Date(h.due_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '' %></div>
-                    </td>
-                    <td>
-                      <div class="goal-progress-track mb-1"><div class="progress-fill status-fill-<%= h.displayStatus %>" style="width: <%= h.progress || 0 %>%"></div></div>
-                      <span class="status-label status-<%= h.displayStatus %>">
-                        <%= h.displayStatus === 'not_started' ? 'Not Started' : h.displayStatus.charAt(0).toUpperCase() + h.displayStatus.slice(1) %>
-                      </span>
-                    </td>
-                    <td class="text-end">
-                      <div class="dropdown">
-                        <button class="btn btn-sm icon-btn" data-bs-toggle="dropdown"><i class="bi bi-three-dots-vertical"></i></button>
-                        <ul class="dropdown-menu dropdown-menu-end profile-dropdown">
-                          <% if (h.displayStatus !== 'completed') { %>
-                            <li>
-                              <form method="POST" action="/homework/<%= h.id %>/complete">
-                                <button class="dropdown-item" type="submit"><i class="bi bi-check-lg"></i> Mark Complete</button>
-                              </form>
-                            </li>
-                          <% } %>
-                          <li>
-                            <form method="POST" action="/homework/<%= h.id %>/delete">
-                              <button class="dropdown-item" type="submit"><i class="bi bi-trash"></i> Delete</button>
-                            </form>
-                          </li>
-                        </ul>
-                      </div>
-                    </td>
+
+            <div class="table-responsive">
+
+              <table
+                class="table table-borderless align-middle mb-0 homework-table"
+              >
+
+                <thead>
+                  <tr class="text-muted small">
+                    <th>Assignment</th>
+                    <th>Module</th>
+                    <th>Due Date</th>
+                    <th style="width: 180px;">Status</th>
+                    <th style="width: 60px;"></th>
                   </tr>
-                <% }) %>
-              </tbody>
-            </table>
+                </thead>
+
+                <tbody>
+
+                  <% homework.forEach(h => { %>
+
+                    <tr>
+
+                      <!-- Assignment -->
+                      <td>
+
+                        <div class="d-flex align-items-center gap-3">
+
+                          <span
+                            class="hw-icon status-<%= h.displayStatus || 'not_started' %>"
+                          >
+                            <i class="bi <%= h.icon || 'bi-journal-text' %>"></i>
+                          </span>
+
+                          <div>
+
+                            <div class="fw-semibold">
+                              <%= h.title %>
+                            </div>
+
+                            <% if (h.description) { %>
+                              <div class="text-muted small">
+                                <%= h.description %>
+                              </div>
+                            <% } %>
+
+                          </div>
+
+                        </div>
+
+                      </td>
+
+                      <!-- Subject -->
+                      <td>
+
+                        <% if (h.subject) { %>
+
+                          <span class="badge-module">
+                            <%= h.subject %>
+                          </span>
+
+                        <% } else { %>
+
+                          <span class="text-muted small">
+                            No module
+                          </span>
+
+                        <% } %>
+
+                      </td>
+
+                      <!-- Due Date -->
+                      <td>
+
+                        <% if (h.due_date) { %>
+
+                          <div>
+                            <%= new Date(h.due_date).toLocaleDateString(
+                              undefined,
+                              {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric'
+                              }
+                            ) %>
+                          </div>
+
+                          <div class="text-muted small">
+                            <%= new Date(h.due_date).toLocaleTimeString(
+                              [],
+                              {
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              }
+                            ) %>
+                          </div>
+
+                        <% } else { %>
+
+                          <span class="text-muted">
+                            No due date
+                          </span>
+
+                        <% } %>
+
+                      </td>
+
+                      <!-- Status -->
+                      <td>
+
+                        <div class="goal-progress-track mb-1">
+
+                          <div
+                            class="progress-fill status-fill-<%= h.displayStatus || 'not_started' %>"
+                            style="width: <%= Number(h.progress) || 0 %>%"
+                          ></div>
+
+                        </div>
+
+                        <div
+                          class="d-flex justify-content-between align-items-center"
+                        >
+
+                          <span
+                            class="status-label status-<%= h.displayStatus || 'not_started' %>"
+                          >
+
+                            <% if (h.displayStatus === 'not_started') { %>
+
+                              Not Started
+
+                            <% } else if (h.displayStatus) { %>
+
+                              <%= h.displayStatus
+                                .charAt(0)
+                                .toUpperCase() +
+                                h.displayStatus.slice(1)
+                              %>
+
+                            <% } else { %>
+
+                              Not Started
+
+                            <% } %>
+
+                          </span>
+
+                          <span class="text-muted small">
+                            <%= Number(h.progress) || 0 %>%
+                          </span>
+
+                        </div>
+
+                      </td>
+
+                      <!-- Actions -->
+                      <td class="text-end">
+
+                        <div class="dropdown">
+
+                          <button
+                            type="button"
+                            class="btn btn-sm icon-btn"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            aria-label="Homework actions"
+                          >
+                            <i class="bi bi-three-dots-vertical"></i>
+                          </button>
+
+                          <ul
+                            class="dropdown-menu dropdown-menu-end profile-dropdown"
+                          >
+
+                            <% if (h.displayStatus !== 'completed') { %>
+
+                              <li>
+
+                                <form
+                                  method="POST"
+                                  action="/homework/<%= h.id %>/complete"
+                                  class="m-0"
+                                >
+
+                                  <button
+                                    class="dropdown-item"
+                                    type="submit"
+                                  >
+                                    <i class="bi bi-check-lg me-2"></i>
+                                    Mark Complete
+                                  </button>
+
+                                </form>
+
+                              </li>
+
+                            <% } %>
+
+                            <li>
+
+                              <form
+                                method="POST"
+                                action="/homework/<%= h.id %>/delete"
+                                class="delete-homework-form m-0"
+                              >
+
+                                <button
+                                  class="dropdown-item text-danger"
+                                  type="submit"
+                                >
+                                  <i class="bi bi-trash me-2"></i>
+                                  Delete
+                                </button>
+
+                              </form>
+
+                            </li>
+
+                          </ul>
+
+                        </div>
+
+                      </td>
+
+                    </tr>
+
+                  <% }) %>
+
+                </tbody>
+
+              </table>
+
+            </div>
+
           <% } %>
-        </div>
 
+        </section>
+
+        <!-- Right Side Rail -->
         <aside class="homework-rail">
+
+          <!-- Homework Overview -->
           <div class="card p-3">
-            <h5 class="mb-3">Homework Overview</h5>
+
+            <h5 class="mb-3">
+              Homework Overview
+            </h5>
+
             <div class="donut-row">
-              <div class="donut" style="background: <%= donutGradient %>">
-                <span class="donut-label"><%= counts.total %><br><small class="text-muted">Total</small></span>
+
+              <div
+                class="donut"
+                style="background: <%= donutGradient %>"
+              >
+
+                <span class="donut-label">
+
+                  <%= counts ? counts.total : 0 %>
+
+                  <br>
+
+                  <small class="text-muted">
+                    Total
+                  </small>
+
+                </span>
+
               </div>
+
               <div class="donut-legend">
-                <div><span class="dot" style="background:var(--primary)"></span> Pending <strong><%= counts.pending %></strong></div>
-                <div><span class="dot" style="background:var(--success)"></span> Completed <strong><%= counts.completed %></strong></div>
-                <div><span class="dot" style="background:var(--warning)"></span> Overdue <strong><%= counts.overdue %></strong></div>
-                <div><span class="dot" style="background:var(--muted)"></span> Not Started <strong><%= counts.notStarted %></strong></div>
-              </div>
-            </div>
-          </div>
 
-          <div class="card p-3">
-            <div class="widget-header mb-2">
-              <h5 class="mb-0">Upcoming Deadlines</h5>
-              <a href="?filter=all">View all</a>
-            </div>
-            <% if (!upcoming.length) { %><p class="text-muted small mb-0">Nothing upcoming.</p><% } %>
-            <% upcoming.forEach(h => { %>
-              <div class="upcoming-row">
-                <span class="hw-icon status-<%= h.displayStatus %>"><i class="bi <%= h.icon %>"></i></span>
-                <div class="flex-grow-1">
-                  <div class="fw-semibold small"><%= h.title %></div>
-                  <div class="text-muted small"><%= h.due_date ? new Date(h.due_date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '' %></div>
+                <div>
+                  <span
+                    class="dot"
+                    style="background: var(--primary)"
+                  ></span>
+
+                  Pending
+
+                  <strong>
+                    <%= counts ? counts.pending : 0 %>
+                  </strong>
                 </div>
-                <% if (h.subject) { %><span class="badge-module"><%= h.subject %></span><% } %>
+
+                <div>
+                  <span
+                    class="dot"
+                    style="background: var(--success)"
+                  ></span>
+
+                  Completed
+
+                  <strong>
+                    <%= counts ? counts.completed : 0 %>
+                  </strong>
+                </div>
+
+                <div>
+                  <span
+                    class="dot"
+                    style="background: var(--warning)"
+                  ></span>
+
+                  Overdue
+
+                  <strong>
+                    <%= counts ? counts.overdue : 0 %>
+                  </strong>
+                </div>
+
+                <div>
+                  <span
+                    class="dot"
+                    style="background: var(--muted)"
+                  ></span>
+
+                  Not Started
+
+                  <strong>
+                    <%= counts ? counts.notStarted : 0 %>
+                  </strong>
+                </div>
+
               </div>
-            <% }) %>
+
+            </div>
+
           </div>
 
+          <!-- Upcoming Deadlines -->
+          <div class="card p-3">
+
+            <div class="widget-header mb-2">
+
+              <h5 class="mb-0">
+                Upcoming Deadlines
+              </h5>
+
+              <a href="/homework?filter=all">
+                View all
+              </a>
+
+            </div>
+
+            <% if (!upcoming || upcoming.length === 0) { %>
+
+              <p class="text-muted small mb-0">
+                Nothing upcoming.
+              </p>
+
+            <% } else { %>
+
+              <% upcoming.forEach(h => { %>
+
+                <div class="upcoming-row">
+
+                  <span
+                    class="hw-icon status-<%= h.displayStatus || 'not_started' %>"
+                  >
+                    <i class="bi <%= h.icon || 'bi-journal-text' %>"></i>
+                  </span>
+
+                  <div class="flex-grow-1">
+
+                    <div class="fw-semibold small">
+                      <%= h.title %>
+                    </div>
+
+                    <div class="text-muted small">
+
+                      <% if (h.due_date) { %>
+
+                        <%= new Date(h.due_date).toLocaleString(
+                          undefined,
+                          {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          }
+                        ) %>
+
+                      <% } else { %>
+
+                        No due date
+
+                      <% } %>
+
+                    </div>
+
+                  </div>
+
+                  <% if (h.subject) { %>
+
+                    <span class="badge-module">
+                      <%= h.subject %>
+                    </span>
+
+                  <% } %>
+
+                </div>
+
+              <% }) %>
+
+            <% } %>
+
+          </div>
+
+          <!-- Study Tip -->
           <div class="card p-3 study-tip-card">
-            <h6><i class="bi bi-stars"></i> Study Tip</h6>
-            <p class="mb-0 small">Break your tasks into smaller chunks and set mini goals!</p>
+
+            <h6>
+              <i class="bi bi-stars me-1"></i>
+              Study Tip
+            </h6>
+
+            <p class="mb-0 small">
+              Break your tasks into smaller chunks and set mini goals.
+            </p>
+
           </div>
+
         </aside>
+
       </div>
 
+      <!-- Bottom Tip Bar -->
       <div class="card p-3 mt-3 tip-bar">
-        <i class="bi bi-clock"></i> Tip: Stay consistent and complete a little every day. You've got this! 💪
+
+        <i class="bi bi-clock me-2"></i>
+
+        Tip: Stay consistent and complete a little every day.
+        You've got this! 💪
+
       </div>
-    </div>
+
+    </main>
+
   </div>
 
   <!-- Add Homework Modal -->
-  <div class="modal fade" id="addHomeworkModal" tabindex="-1">
-    <div class="modal-dialog">
+  <div
+    class="modal fade"
+    id="addHomeworkModal"
+    tabindex="-1"
+    aria-labelledby="addHomeworkModalLabel"
+    aria-hidden="true"
+  >
+
+    <div class="modal-dialog modal-dialog-centered">
+
       <div class="modal-content">
-        <form method="POST" action="/homework/add">
+
+        <form
+          id="addHomeworkForm"
+          method="POST"
+          action="/homework/add"
+        >
+
           <div class="modal-header">
-            <h5 class="modal-title">Add Homework</h5>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+
+            <h5
+              class="modal-title"
+              id="addHomeworkModalLabel"
+            >
+              Add Homework
+            </h5>
+
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+
           </div>
+
           <div class="modal-body">
+
+            <!-- Title -->
             <div class="mb-3">
-              <label class="form-label">Title</label>
-              <input class="form-control" name="title" required>
+
+              <label
+                for="homeworkTitle"
+                class="form-label"
+              >
+                Title
+                <span class="text-danger">*</span>
+              </label>
+
+              <input
+                id="homeworkTitle"
+                class="form-control"
+                type="text"
+                name="title"
+                placeholder="Enter homework title"
+                maxlength="150"
+                required
+              >
+
             </div>
+
+            <!-- Subject -->
             <div class="mb-3">
-              <label class="form-label">Module / Subject</label>
-              <input class="form-control" name="subject" placeholder="e.g. CS2040S">
+
+              <label
+                for="homeworkSubject"
+                class="form-label"
+              >
+                Module / Subject
+              </label>
+
+              <input
+                id="homeworkSubject"
+                class="form-control"
+                type="text"
+                name="subject"
+                placeholder="e.g. CS2040S"
+                maxlength="100"
+              >
+
             </div>
+
+            <!-- Description -->
             <div class="mb-3">
-              <label class="form-label">Description</label>
-              <textarea class="form-control" name="description"></textarea>
+
+              <label
+                for="homeworkDescription"
+                class="form-label"
+              >
+                Description
+              </label>
+
+              <textarea
+                id="homeworkDescription"
+                class="form-control"
+                name="description"
+                rows="4"
+                maxlength="1000"
+                placeholder="Enter homework details"
+              ></textarea>
+
             </div>
+
+            <!-- Due Date -->
             <div class="mb-3">
-              <label class="form-label">Due Date</label>
-              <input class="form-control" type="datetime-local" name="due_date" required>
+
+              <label
+                for="homeworkDueDate"
+                class="form-label"
+              >
+                Due Date
+                <span class="text-danger">*</span>
+              </label>
+
+              <input
+                id="homeworkDueDate"
+                class="form-control"
+                type="datetime-local"
+                name="due_date"
+                required
+              >
+
             </div>
+
+            <!-- Progress -->
             <div class="mb-3">
-              <label class="form-label">Starting progress (%)</label>
-              <input class="form-control" type="number" name="progress" min="0" max="100" value="0">
+
+              <div
+                class="d-flex justify-content-between align-items-center"
+              >
+
+                <label
+                  for="homeworkProgress"
+                  class="form-label"
+                >
+                  Starting Progress
+                </label>
+
+                <span
+                  id="progressValue"
+                  class="small text-muted"
+                >
+                  0%
+                </span>
+
+              </div>
+
+              <input
+                id="homeworkProgress"
+                class="form-range"
+                type="range"
+                name="progress"
+                min="0"
+                max="100"
+                step="5"
+                value="0"
+              >
+
             </div>
+
           </div>
+
           <div class="modal-footer">
-            <button type="submit" class="btn btn-primary w-100">Add Homework</button>
+
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              data-bs-dismiss="modal"
+            >
+              Cancel
+            </button>
+
+            <button
+              id="addHomeworkButton"
+              type="submit"
+              class="btn btn-primary"
+            >
+
+              <span
+                id="addHomeworkSpinner"
+                class="spinner-border spinner-border-sm me-2 d-none"
+                aria-hidden="true"
+              ></span>
+
+              <span id="addHomeworkButtonText">
+                Add Homework
+              </span>
+
+            </button>
+
           </div>
+
         </form>
+
       </div>
+
     </div>
+
   </div>
 
-  <a href="/acebot" class="acebot-fab" title="Ask AceBot"><i class="bi bi-robot"></i></a>
+  <!-- HexaBloom Bot Button -->
+  <a
+    href="/acebot"
+    class="acebot-fab"
+    title="Ask HexaBloom Bot"
+    aria-label="Ask HexaBloom Bot"
+  >
+    <i class="bi bi-robot"></i>
+  </a>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+  ></script>
+
   <script src="/js/main.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const homeworkForm = document.getElementById('addHomeworkForm');
+      const submitButton = document.getElementById('addHomeworkButton');
+      const submitButtonText = document.getElementById(
+        'addHomeworkButtonText'
+      );
+      const submitSpinner = document.getElementById(
+        'addHomeworkSpinner'
+      );
+
+      const progressInput = document.getElementById(
+        'homeworkProgress'
+      );
+      const progressValue = document.getElementById(
+        'progressValue'
+      );
+
+      const dueDateInput = document.getElementById(
+        'homeworkDueDate'
+      );
+
+      /*
+       * Set the minimum selectable due date to the current date and time.
+       */
+      if (dueDateInput) {
+        const now = new Date();
+        now.setMinutes(
+          now.getMinutes() - now.getTimezoneOffset()
+        );
+
+        dueDateInput.min = now
+          .toISOString()
+          .slice(0, 16);
+      }
+
+      /*
+       * Update progress percentage beside the slider.
+       */
+      if (progressInput && progressValue) {
+        progressInput.addEventListener('input', function () {
+          progressValue.textContent =
+            progressInput.value + '%';
+        });
+      }
+
+      /*
+       * Show a loading state when the homework form is submitted.
+       *
+       * The form submits to:
+       * POST /homework/add
+       *
+       * app.js will receive this request and send it to n8n.
+       */
+      if (homeworkForm) {
+        homeworkForm.addEventListener('submit', function () {
+          submitButton.disabled = true;
+          submitSpinner.classList.remove('d-none');
+          submitButtonText.textContent = 'Adding...';
+        });
+      }
+
+      /*
+       * Ask for confirmation before deleting homework.
+       */
+      const deleteForms = document.querySelectorAll(
+        '.delete-homework-form'
+      );
+
+      deleteForms.forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+          const confirmed = window.confirm(
+            'Are you sure you want to delete this homework?'
+          );
+
+          if (!confirmed) {
+            event.preventDefault();
+          }
+        });
+      });
+    });
+  </script>
+
 </body>
+
 </html>

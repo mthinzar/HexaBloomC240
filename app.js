@@ -1,4 +1,5 @@
 // app.js - HexaBloom (single-file Express app, in-memory data, session-based auth)
+require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
@@ -113,6 +114,37 @@ function homeworkStatus(h) {
   if (h.due_date && new Date(h.due_date) < new Date()) return 'overdue';
   if (!h.progress) return 'not_started';
   return 'pending';
+}
+
+// ---------- n8n webhook helper ----------
+async function sendToN8n(payload) {
+  const webhookUrl = process.env.N8N_WEBHOOK_URL;
+  const securityToken = process.env.N8N_SECURITY_TOKEN;
+
+  if (!webhookUrl) {
+    throw new Error('N8N_WEBHOOK_URL is missing.');
+  }
+
+  if (!securityToken) {
+    throw new Error('N8N_SECURITY_TOKEN is missing.');
+  }
+
+  const response = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      token: securityToken,
+      ...payload
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`n8n returned ${response.status}`);
+  }
+
+  return await response.json();
 }
 const HW_ICONS = ['bi-journal-text', 'bi-question-circle', 'bi-flask', 'bi-gear', 'bi-file-earmark-text'];
 function homeworkIcon(h) {
@@ -444,19 +476,55 @@ app.get('/homework', ensureAuthenticated, (req, res) => {
   res.render('homework', { title: 'Homework', homework: filtered, filter, counts, upcoming, donutGradient, error: req.query.error || null });
 });
 
-app.post('/homework/add', ensureAuthenticated, (req, res) => {
-  const { title, subject, description, due_date, progress } = req.body;
-  if (!title || !title.trim()) {
-    return res.redirect('/homework?error=' + encodeURIComponent('Title is required.'));
+app.post('/homework/add', ensureAuthenticated, async (req, res) => {
+
+  try {
+
+    const {
+      title,
+      subject,
+      description,
+      due_date,
+      progress
+    } = req.body;
+
+    if (!title) {
+      return res.redirect("/homework?error=Title is required");
+    }
+
+    const user = currentUser(req);
+    await sendToN8n({
+      action: "addHomework",
+      userId: req.session.userId,
+      userName: user.name,
+      userEmail: user.email,
+      title,
+      subject,
+      description,
+      due_date,
+      progress
+
+    });
+
+    homeworkList.push({
+      id: nextId(homeworkList),
+      user_id: req.session.userId,
+      title,
+      subject,
+      description,
+      due_date,
+      status: "pending",
+      progress: parseInt(progress) || 0
+
+    });
+    res.redirect("/homework");
+
   }
-  if (!due_date) {
-    return res.redirect('/homework?error=' + encodeURIComponent('Due date is required.'));
+  catch(err){
+    console.error(err);
+    res.redirect("/homework?error=" + encodeURIComponent(err.message));
   }
-  homeworkList.push({
-    id: nextId(homeworkList), user_id: req.session.userId, title, subject, description,
-    due_date, status: 'pending', progress: parseInt(progress, 10) || 0
-  });
-  res.redirect('/homework');
+
 });
 
 app.post('/homework/:id/complete', ensureAuthenticated, (req, res) => {
